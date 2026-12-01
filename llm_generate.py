@@ -66,14 +66,28 @@ import torch.nn.functional as F
 exec(f"from transformers import {model_class}") 
 model_class = eval(model_class)
 
-# Special case for GPT1 (with AutoTokenizer, surprisal calculations
-# wouldn't work):
-if model=="openai-community/openai-gpt":
-  from transformers import OpenAIGPTTokenizer
-  tokenizer = OpenAIGPTTokenizer.from_pretrained(model)
-else:
-  tokenizer = AutoTokenizer.from_pretrained(model)
-model     = model_class.from_pretrained(model)
+def load_model_and_tokenizer(model_name, model_cls):
+  if model_name == "openai-community/openai-gpt":
+    # Special case for GPT1 (with AutoTokenizer, surprisal
+    # calculations wouldn't work):
+    from transformers import OpenAIGPTTokenizer
+    tok = OpenAIGPTTokenizer.from_pretrained(model_name)
+  else:
+    tok = AutoTokenizer.from_pretrained(model_name)
+  mod = model_cls.from_pretrained(model_name)
+  return tok, mod
+
+try:
+  tokenizer, model = load_model_and_tokenizer(model, model_class)
+except Exception as e:
+  err = str(e).lower()
+  if "gated" in err or "401" in err or "unauthorized" in err or "token" in err:
+    print("\nModel requires Hugging Face authentication. Logging in...", file=sys.stderr)
+    from huggingface_hub import login
+    login()
+    tokenizer, model = load_model_and_tokenizer(model, model_class)
+  else:
+    raise
 
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 print(f"Using device: {device}", file=sys.stderr)
@@ -163,6 +177,17 @@ def process_item(item):
 
   return item
 
+WHITESPACE_MAP = str.maketrans({
+  " ": "␣",
+  "\t": "⇥",
+  "\n": "↵",
+  "\r": "␍",
+  "\u00a0": "⍽",
+})
+
+def format_token(token):
+  return token.translate(WHITESPACE_MAP)
+
 # Human readable layout with ASCII art bars for surprisal:
 def pretty_print(items):
   item_max      = len("item")
@@ -173,7 +198,7 @@ def pretty_print(items):
     for idx,(token, surprisal) in enumerate(item['surprisals']):
       item_max      = max(item_max,      len(str(item['item'])))
       idx_max       = max(idx_max,       len(str(idx+1)))
-      token_max     = max(token_max,     len(token))
+      token_max     = max(token_max,     len(format_token(token)))
       if not math.isnan(surprisal):
         surprisal_max = max(surprisal_max, surprisal)
 
@@ -194,7 +219,7 @@ def pretty_print(items):
         "%s %s %s: %s %s\n" % (
           str(item['item']).rjust(item_max),
           str(idx+1).rjust(idx_max),
-          token.replace(" ", "␣").rjust(token_max),
+          format_token(token).rjust(token_max),
           sp.ljust(round(surprisal_max)),
           ("%.1f" % (surprisal,)).rjust(5)))
   args.output.flush()
@@ -208,7 +233,7 @@ def write_csv(items):
   csvwriter.writerow(["item", "idx", "token", "surprisal"])
   for item in items:
     for idx,(token, surprisal) in enumerate(item['surprisals']):
-      csvwriter.writerow([item['item'], idx+1, token.strip(), surprisal])
+      csvwriter.writerow([item['item'], idx+1, format_token(token), surprisal])
 
 if args.text or args.input:
   # Process items:
@@ -246,3 +271,4 @@ else:
       return True
 
   Repl().cmdloop()
+

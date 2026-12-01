@@ -109,6 +109,17 @@ def process_item(item):
 # Write results to file:
 #
 
+WHITESPACE_MAP = str.maketrans({
+  " ": "␣",
+  "\t": "⇥",
+  "\n": "↵",
+  "\r": "␍",
+  "\u00a0": "⍽",
+})
+
+def format_token(token):
+  return token.translate(WHITESPACE_MAP)
+
 # Human readable layout with ASCII art bars for surprisal:
 def pretty_print(items):
   item_max      = len("item")
@@ -120,7 +131,7 @@ def pretty_print(items):
     for rank,(token, surprisal) in enumerate(item['topn']):
       item_max      = max(item_max,      len(str(item['item'])))
       text_max      = max(text_max,      len(str(item['text'])))
-      token_max     = max(token_max,     len(token))
+      token_max     = max(token_max,     len(format_token(token)))
       rank_max      = max(rank_max,      len(str(rank)))
       if not math.isnan(surprisal):
         surprisal_max = max(surprisal_max, surprisal)
@@ -142,7 +153,7 @@ def pretty_print(items):
         "%s %s %s %s: %s %s\n" % (
           str(item['item']).rjust(item_max),
           item['text'].rjust(text_max),
-          token.replace(" ", "␣").rjust(token_max),
+          format_token(token).rjust(token_max),
           str(rank+1).rjust(rank_max),
           sp.ljust(round(surprisal_max)),
           ("%.1f" % (surprisal,)).rjust(5)))
@@ -158,7 +169,7 @@ def write_csv(items):
   csvwriter.writerow(["item", "text", "token", "rank", "surprisal"])
   for item in items:
     for rank,(token, surprisal) in enumerate(item['topn']):
-      csvwriter.writerow([item['item'], item['text'], token.strip(), rank+1, surprisal])
+      csvwriter.writerow([item['item'], item['text'], format_token(token), rank+1, surprisal])
 
 if args.text or args.input:
   # Process items:
