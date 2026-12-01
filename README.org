@@ -281,7 +281,7 @@ Columns:
 2. Text
 3. Number of additional tokens that should be generated
 
-Note: Additional columns can be included but will be ignored.
+Note: Additional columns (e.g., experimental condition, item set) can be included and will be preserved in CSV output.
 
 Then run:
 #+BEGIN_SRC sh :exports code :eval no
@@ -440,6 +440,8 @@ Columns:
 1. Item number
 2. Text
 3. Number of top tokens that should be reported
+
+Note: Additional columns (e.g., experimental condition, item set) can be included and will be preserved in CSV output.
 
 Then run:
 #+BEGIN_SRC sh :exports code

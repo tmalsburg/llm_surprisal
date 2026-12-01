@@ -75,13 +75,25 @@ model.to(device)
 #
 
 items = []
+extra_cols = []
 if args.input:
   csv_reader = csv.DictReader(args.input)
+  input_cols = {'item', 'text', 'n'}
+  output_cols = {'token', 'rank', 'surprisal'}
+  for col in (csv_reader.fieldnames or []):
+    if col in output_cols:
+      print(f"WARNING: Ignoring input column '{col}' (collides with output column).", file=sys.stderr)
+    elif col not in input_cols:
+      extra_cols.append(col)
   for row in csv_reader:
-    row['n'] = int(row['n'])
-    items.append(row)
+    items.append({
+      'item': row['item'],
+      'text': row['text'],
+      'n': int(row['n']),
+      'extra': [row[c] for c in extra_cols],
+    })
 else:
-  items.append({'item': 1, 'text': args.text, 'n': args.number})
+  items.append({'item': 1, 'text': args.text, 'n': args.number, 'extra': []})
 
 #
 # Top-N:
@@ -166,10 +178,11 @@ def write_csv(items):
   csv.register_dialect("unix_excel", UnixDialect)
 
   csvwriter = csv.writer(args.output, dialect="unix_excel")
-  csvwriter.writerow(["item", "text", "token", "rank", "surprisal"])
+  csvwriter.writerow(["item", "text", "token", "rank", "surprisal"] + extra_cols)
   for item in items:
+    extra = item.get('extra', [])
     for rank,(token, surprisal) in enumerate(item['topn']):
-      csvwriter.writerow([item['item'], item['text'], format_token(token), rank+1, surprisal])
+      csvwriter.writerow([item['item'], item['text'], format_token(token), rank+1, surprisal] + extra)
 
 if args.text or args.input:
   # Process items:

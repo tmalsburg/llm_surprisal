@@ -105,13 +105,25 @@ if args.seed:
 #
 
 items = []
+extra_cols = []
 if args.input:
   csv_reader = csv.DictReader(args.input)
+  input_cols = {'item', 'text', 'n'}
+  output_cols = {'idx', 'token', 'surprisal'}
+  for col in (csv_reader.fieldnames or []):
+    if col in output_cols:
+      print(f"WARNING: Ignoring input column '{col}' (collides with output column).", file=sys.stderr)
+    elif col not in input_cols:
+      extra_cols.append(col)
   for row in csv_reader:
-    row['n'] = int(row['n'])
-    items.append(row)
+    items.append({
+      'item': row['item'],
+      'text': row['text'],
+      'n': int(row['n']),
+      'extra': [row[c] for c in extra_cols],
+    })
 else:
-  items.append({'item': 1, 'text': args.text, 'n': args.number})
+  items.append({'item': 1, 'text': args.text, 'n': args.number, 'extra': []})
 
 #
 # Generate:
@@ -230,10 +242,11 @@ def write_csv(items):
     lineterminator = '\n'
   csv.register_dialect("unix_excel", UnixDialect)
   csvwriter = csv.writer(args.output, dialect="unix_excel")
-  csvwriter.writerow(["item", "idx", "token", "surprisal"])
+  csvwriter.writerow(["item", "idx", "token", "surprisal"] + extra_cols)
   for item in items:
+    extra = item.get('extra', [])
     for idx,(token, surprisal) in enumerate(item['surprisals']):
-      csvwriter.writerow([item['item'], idx+1, format_token(token), surprisal])
+      csvwriter.writerow([item['item'], idx+1, format_token(token), surprisal] + extra)
 
 if args.text or args.input:
   # Process items:
